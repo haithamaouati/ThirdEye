@@ -1,8 +1,5 @@
 #!/bin/bash
 
-# Author: Haitham Aouati
-# GitHub: github.com/haithamaouati
-
 # Colors
 nc="\e[0m"
 bold="\e[1m"
@@ -56,7 +53,7 @@ banner() {
 ⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
 EOF
     echo -e "         ThirdEye${nc}\n"
-    echo -e " Author: Haitham Aouati"
+    echo -e " Author: Eyas"
     echo -e " GitHub: ${underline}github.com/haithamaouati${nc}\n"
 }
 

@@ -9,6 +9,7 @@ bold="\e[1m"
 underline="\e[4m"
 bold_green="\e[1;32m"
 bold_red="\e[1;31m"
+red="\e[0;31m"
 bold_yellow="\e[1;33m"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -89,27 +90,30 @@ main_menu() {
     esac
 }
 
-copy_images_to_dest() {
-    local copied_count=0
+move_images_to_dest() {
+    local saved_count=0
+    local final_dir="$DEST_DIR/images"
+
+    if [ -f "$SESSION_LOG" ]; then
+        saved_count=$(wc -l < "$SESSION_LOG" 2>/dev/null || echo 0)
+    fi
+
+    mkdir -p "$DEST_DIR"
 
     if [ -d "$LOCAL_IMAGES_DIR" ]; then
-        mkdir -p "$DEST_DIR"
-        shopt -s nullglob
-        local files=("$LOCAL_IMAGES_DIR"/*)
-        shopt -u nullglob
-
-        if [ "${#files[@]}" -gt 0 ]; then
-            cp -r "$LOCAL_IMAGES_DIR"/. "$DEST_DIR"/ 2>/dev/null
-            copied_count="${#files[@]}"
+        if [ -e "$final_dir" ]; then
+            # Merge into existing destination folder, then remove the source folder
+            cp -r "$LOCAL_IMAGES_DIR"/. "$final_dir"/ 2>/dev/null && rm -rf "$LOCAL_IMAGES_DIR"
+        else
+            mv "$LOCAL_IMAGES_DIR" "$DEST_DIR/" 2>/dev/null
         fi
     fi
 
     echo ""
-    echo "Stopped. Total images saved: $copied_count | Save path: $DEST_DIR"
+    echo -e "Stopped. Saved photos: ${bold_green}${saved_count}${nc} | Save path: ${bold_green}${final_dir}${nc}"
 }
 
 monitor_session() {
-    local seen_lines=0
     local last_wait_tick=0
     local old_stty=""
     local key=""
@@ -120,27 +124,13 @@ monitor_session() {
     fi
 
     while true; do
-        # Print any newly saved images with their date and time
-        if [ -f "$SESSION_LOG" ]; then
-            local total_lines
-            total_lines=$(wc -l < "$SESSION_LOG" 2>/dev/null || echo 0)
-            if [ "$total_lines" -gt "$seen_lines" ]; then
-                tail -n +"$((seen_lines + 1))" "$SESSION_LOG" | while IFS=$'\t' read -r cap_time cap_path; do
-                    [ -n "$cap_path" ] && echo "Image saved ($cap_time): $cap_path"
-                done
-                seen_lines="$total_lines"
-            fi
-        fi
-
-        # Repeat wait message with current date and time every 3 seconds
         local now_epoch
         now_epoch=$(date +%s)
         if [ $((now_epoch - last_wait_tick)) -ge 3 ]; then
-            echo "Please wait ($(date '+%Y-%m-%d %H:%M:%S')). Press q to stop recording."
+            echo -e "Please wait ($(date '+%Y-%m-%d %H:%M:%S')). Press ${bold}${red}Q${nc} to stop recording."
             last_wait_tick="$now_epoch"
         fi
 
-        # Check for 'q' or 'Q' without blocking forever
         if [ -t 0 ]; then
             IFS= read -r -n 1 key
             if [[ "$key" == "q" || "$key" == "Q" ]]; then
@@ -155,7 +145,7 @@ monitor_session() {
         stty "$old_stty" 2>/dev/null
     fi
 
-    copy_images_to_dest
+    move_images_to_dest
 }
 
 # Cloudflared Tunnel
@@ -187,12 +177,14 @@ run_public() {
         sleep 1
     done
 
+    echo "Link generated."
     if [ -n "$url" ]; then
-        echo "$url"
+        echo -e "URL: ${bold_green}${url}${nc}"
     else
-        echo "https://127.0.0.1:8080"
+        echo -e "URL: ${bold_green}https://127.0.0.1:8080${nc}"
     fi
 
+    echo ""
     monitor_session
 
     cleanup
@@ -207,7 +199,9 @@ run_local() {
     PHP_PID=$!
 
     trap 'kill "$PHP_PID" 2>/dev/null; exit 0' INT TERM
-    echo "http://127.0.0.1:8080"
+    echo "Link generated."
+    echo -e "URL: ${bold_green}http://127.0.0.1:8080${nc}"
+    echo ""
 
     monitor_session
 
